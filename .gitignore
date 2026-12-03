@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.env
 documents.db
+*.bak
 output/*.docx
 output/*.pdf
