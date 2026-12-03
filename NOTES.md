@@ -1,0 +1,8 @@
+1. The `/generate` request is validated by pydantic class `ApplicationRequest` (located `app/models.py`) and passed to `generate()` (`app/main.py`), which serializes it via `model_dump()`.
+2. `build_context(data)` (located `app/services.py`) normalizes applicant fields, formats dates and amounts, and computes `total` using helpers in `app/utils.py`.
+3. `render_document(context)` (`app/services.py`) loads `templates/application_template.docx` via `DocxTemplate`, renders the context, and writes the `.docx` to `output/` using `safe_filename(applicant_name)`.
+4. `db.save_document()` (`app/db.py`) opens a SQLite connection to `documents.db`, inserts the record into `documents`, commits, and returns `doc_id`, which `generate()` returns alongside `file_path` and `total_display`.
+5. **Risk — Shared mutable state:** `build_context(data, context={})` uses a mutable default dict, leaking optional fields (e.g., `remarks`) from one applicant's request into subsequent requests.
+6. **Risk — Filename collisions & data loss:** `safe_filename()` strips non-ASCII characters (e.g., Bangla names become `.docx`) and includes no unique ID, causing different applicants' files to overwrite each other.
+7. **Risk — SQL & DB bugs:** `save_document()` swaps `file_path` and `applicant_name` in the `INSERT` tuple, `search_documents()` interpolates `name` directly into SQL (SQL injection), and `db.init_db()` runs at import time.
+8. **Risk — Crashes & wrong calculations:** `app/services.py` imports `docx_tpl` instead of `docxtpl`, `data["address"].strip()` crashes when `address` is `None`, `calculate_total()` skips the last item (`len(items) - 1`), `format_amount()` drops decimals via `int()`, and `format_date()` uses `%M` (minutes) instead of `%m` (month).
