@@ -13,29 +13,25 @@ TEMPLATE_PATH = BASE_DIR / "templates" / "application_template.docx"
 OUTPUT_DIR = BASE_DIR / "output"
 
 
-def build_context(data, context={}):
-    # NOTE: written in a hurry by the previous developer
-    context["applicant_name"] = data["applicant_name"].strip()
-    context["address"] = data["address"].strip()
-    context["application_date"] = format_date(data["application_date"])
-    if data["is_priority"] == True:
-        context["is_priority"] = True
-    else:
-        context["is_priority"] = False
+def build_context(data):
+    """Build the docxtpl template context from an application request dict."""
+    items = [
+        {**item, "amount_display": format_amount(item["amount"])}
+        for item in data["items"]
+    ]
+    total = calculate_total(data["items"])
+    context = {
+        "applicant_name": data["applicant_name"].strip(),
+        "address": data["address"].strip(),
+        "application_date": format_date(data["application_date"]),
+        "is_priority": bool(data.get("is_priority")),
+        "items": items,
+        "total": total,
+        "total_display": format_amount(total),
+        "item_count": len(items),
+    }
     if data.get("remarks"):
         context["remarks"] = data["remarks"]
-    items = []
-    for item in data["items"]:
-        new_item = {}
-        new_item["description"] = item["description"]
-        new_item["amount"] = item["amount"]
-        new_item["amount_display"] = format_amount(item["amount"])
-        items.append(new_item)
-    context["items"] = items
-    total = calculate_total(data["items"])
-    context["total"] = total
-    context["total_display"] = format_amount(total)
-    context["item_count"] = len(data["items"])
     return context
 
 
