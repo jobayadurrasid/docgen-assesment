@@ -1,7 +1,7 @@
 """Helper functions used when building application documents."""
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import uuid4
 
@@ -17,9 +17,11 @@ def format_amount(amount):
     return f"{Decimal(str(amount)):,.2f}"
 
 
-def format_date(date_string):
-    """Convert '2026-12-03' (ISO) to '03/12/2026' (DD/MM/YYYY)."""
-    d = datetime.strptime(date_string, "%Y-%m-%d")
+def format_date(date_value):
+    """Convert '2026-12-03' (ISO) or a date object to '03/12/2026' (DD/MM/YYYY)."""
+    if isinstance(date_value, date):
+        return date_value.strftime("%d/%m/%Y")
+    d = datetime.strptime(date_value, "%Y-%m-%d")
     return d.strftime("%d/%m/%Y")
 
 
