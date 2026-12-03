@@ -51,3 +51,39 @@
     - **Where:** `templates/application_template.docx` (`word/document.xml`)
     - **Why:** The template used the misspelled placeholder `{{ item.amount_dispaly }}` instead of `{{ item.amount_display }}`.
     - **How:** Updated the placeholder in `word/document.xml` to `{{ item.amount_display }}`.
+
+## Part 3: Extensions
+
+1. **Optional `reference_number`**
+   - **Where:** `app/models.py` (`ApplicationRequest`), `app/services.py` (`build_context`), `templates/application_template.docx`
+   - **What:** Added optional `reference_number`. When provided, `Reference No: <value>` is rendered directly under `Applicant Name` via `{%p if reference_number %}` so omitted/empty values leave no blank line or `"None"`.
+
+2. **Optional `currency` (default `"BDT"`)**
+   - **Where:** `app/models.py` (`ApplicationRequest`), `app/services.py` (`build_context`), `app/main.py` (`generate`), `templates/application_template.docx`
+   - **What:** Added optional `currency` defaulting to `"BDT"`. Rendered `{{ currency }} {{ item.amount_display }}` and `{{ currency }} {{ total_display }}` in the document while keeping `amount_display` and `total_display` numeric-only for backwards compatibility with existing unit tests.
+
+3. **Input validation**
+   - **Where:** `app/models.py` (`Item`, `ApplicationRequest`)
+   - **What:** Added `Field` constraints (`min_length=1` on `applicant_name`, `description`, `items`, `currency`; `gt=0` on `amount`; `application_date: date = Field(le=date.today())`) so invalid dates (e.g., `2026-02-30`), future dates, empty items, or non-positive amounts return HTTP 422 instead of HTTP 500.
+
+4. **Monthly report & automatic legacy DB migration**
+   - **Where:** `app/db.py` (`init_db`, `save_document`, `get_monthly_report`), `app/main.py` (`generate`, `monthly_report`)
+   - **What:** Added `application_date` column to `documents`. On startup, `init_db()` inspects `PRAGMA table_info(documents)` and automatically adds `application_date` and backfills it from `substr(created_at, 1, 10)` for legacy databases without losing existing records. Added `GET /reports/monthly?year=...` using SQL `GROUP BY`, `COUNT(*)`, and `ROUND(SUM(total_amount), 2)`.
+
+5. **Document download endpoint**
+   - **Where:** `app/main.py` (`download_document`)
+   - **What:** Added `GET /documents/{doc_id}/download` returning the `.docx` via `FileResponse`, or HTTP 404 if the record ID or file on disk does not exist.
+
+## Bonus
+
+1. **Optional PDF conversion**
+   - **Where:** `app/main.py` (`generate`)
+   - **What:** Added `include_pdf: bool = False` query parameter on `POST /generate`; when enabled, calls `convert_to_pdf(file_path)` and returns `"pdf_path"` in the response (`None` if LibreOffice is unavailable).
+
+2. **AI summary**
+   - **Where:** `app/services.py` (`generate_summary`, `build_context`), `templates/application_template.docx`
+   - **What:** Added `Summary: {{ summary }}` to the template. `generate_summary()` reads `OPENAI_API_KEY` or `GEMINI_API_KEY` from the environment (never hardcoded) and falls back to a deterministic summary when no key is set or a request fails.
+
+3. **Legacy database data quality repair**
+   - **Where:** `scripts/repair_legacy_db.py`
+   - **What:** `sample_data/legacy_documents.db` contains three legacy data bugs: (a) `applicant_name` and `file_path` are swapped in all 6 rows, (b) row 4 has an empty Bangla filename `output/.docx`, and (c) row 5 has floating-point noise `0.30000000000000004` in `total_amount`. Added an idempotent repair script (`--dry-run` supported, creates a `.bak` backup before writing) that fixes all three issues safely.
