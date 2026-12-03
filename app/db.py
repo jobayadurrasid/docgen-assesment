@@ -1,7 +1,7 @@
 """Very small SQLite layer that keeps a record of every generated document."""
 
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 DB_PATH = Path(__file__).resolve().parent.parent / "documents.db"
@@ -22,21 +22,46 @@ def init_db(db_path=None):
             applicant_name TEXT NOT NULL,
             file_path TEXT NOT NULL,
             total_amount REAL NOT NULL,
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            application_date TEXT
         )
         """
     )
+    columns = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(documents)").fetchall()
+    }
+    if "application_date" not in columns:
+        conn.execute("ALTER TABLE documents ADD COLUMN application_date TEXT")
+        conn.execute(
+            "UPDATE documents SET application_date = substr(created_at, 1, 10) "
+            "WHERE application_date IS NULL"
+        )
     conn.commit()
     conn.close()
 
 
-def save_document(applicant_name, file_path, total_amount, db_path=None):
+def save_document(
+    applicant_name,
+    file_path,
+    total_amount,
+    application_date=None,
+    db_path=None,
+):
     """Insert a record and return its new id."""
+    app_date = application_date or date.today().isoformat()
     conn = get_connection(db_path)
     cur = conn.execute(
-        "INSERT INTO documents (applicant_name, file_path, total_amount, created_at) "
-        "VALUES (?, ?, ?, ?)",
-        (applicant_name, file_path, total_amount, datetime.now().isoformat()),
+        "INSERT INTO documents "
+        "(applicant_name, file_path, total_amount, created_at, application_date) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (
+            applicant_name,
+            file_path,
+            total_amount,
+            datetime.now().isoformat(),
+            app_date,
+        ),
     )
     conn.commit()
     new_id = cur.lastrowid
@@ -68,3 +93,23 @@ def get_document(doc_id, db_path=None):
     row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
     conn.close()
     return dict(row) if row else None
+
+
+def get_monthly_report(year: int, db_path=None):
+    """Return monthly document counts and total amounts for `year` using SQL."""
+    conn = get_connection(db_path)
+    rows = conn.execute(
+        """
+        SELECT
+            substr(application_date, 1, 7) AS month,
+            COUNT(*) AS document_count,
+            ROUND(SUM(total_amount), 2) AS total_amount
+        FROM documents
+        WHERE substr(application_date, 1, 4) = ?
+        GROUP BY substr(application_date, 1, 7)
+        ORDER BY month ASC
+        """,
+        (str(year),),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
