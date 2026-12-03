@@ -25,5 +25,5 @@ def format_date(date_string):
 
 def safe_filename(applicant_name):
     """Build a safe .docx file name from the applicant's name."""
-    name = re.sub(r"[^A-Za-z0-9]+", "_", applicant_name).strip("_")
-    return f"{name}.docx"
+    name = re.sub(r"[^A-Za-z0-9]+", "_", applicant_name).strip("_") or "document"
+    return f"{name}_{uuid4().hex[:8]}.docx"
