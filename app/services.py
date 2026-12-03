@@ -22,7 +22,7 @@ def build_context(data):
     total = calculate_total(data["items"])
     context = {
         "applicant_name": data["applicant_name"].strip(),
-        "address": data["address"].strip(),
+        "address": (data.get("address") or "").strip(),
         "application_date": format_date(data["application_date"]),
         "is_priority": bool(data.get("is_priority")),
         "items": items,
