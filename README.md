@@ -1,110 +1,275 @@
-# YASONTEC Technical Assessment
-## Python Backend & AI Document Automation Developer
+# Application Document Generator
 
-**Time allowed: 3 hours** from the start of your slot. Submit before your slot ends.
+A Python-based backend service that automates applicant document generation using Word templates, validates applicant information, and maintains document records in SQLite.
 
-The assessment is self-paced. You may use documentation, Google and AI tools. However, you will be asked to **explain and modify your own code live** in the interview, so make sure you understand every change you submit.
+Built with **FastAPI**, **Pydantic**, **docxtpl**, and **SQLite**, the service generates professional application documents in Word and PDF formats while ensuring data consistency, backward compatibility, and reliable document storage.
 
-There is more work here than most people can finish in 3 hours. **Prioritising well is part of the test.** A smaller amount of correct, well-explained work scores higher than a lot of half-working code.
+## Features
 
----
+- **Automated Document Generation:** Generate `.docx` documents dynamically using predefined Word templates.
+- **PDF Generation:** Optionally convert generated Word documents into PDF format using the `include_pdf` parameter.
+- **Template Customization:** Support optional reference numbers and configurable currencies.
+- **Input Validation:** Validate applicant information, application dates, and payment amounts before processing.
+- **Accurate Currency Formatting:** Preserve decimal precision and display formatted monetary values.
+- **SQLite Persistence:** Store generated document information and maintain historical records.
+- **Database Migration:** Automatically upgrade legacy database schemas without losing existing records.
+- **Monthly Reports:** Generate monthly document statistics and financial summaries using SQL aggregation.
+- **Document Download:** Download previously generated Word documents through the API.
+- **Unique File Naming:** Prevent document overwrites, including when applicants have identical or non-ASCII names.
 
-## The situation
+## Technology Stack
 
-You have just joined a team that maintains an internal service called the **Application Document Generator**. It was written by a developer who has left. It receives applicant data as JSON, fills a Word template (`templates/application_template.docx`) using `docxtpl`, and records every generated document in SQLite.
+| Technology | Purpose |
+|---|---|
+| Python | Backend development |
+| FastAPI | REST API framework |
+| Pydantic | Request validation and data modeling |
+| docxtpl | Dynamic Word document generation |
+| SQLite | Persistent document storage |
+| SQL | Database queries and monthly aggregation |
+| Pytest | Automated testing |
+| Uvicorn | ASGI application server |
 
-The service is already used in production and has a real database (a copy is in `sample_data/legacy_documents.db`). Users are unhappy: it crashes, shows wrong numbers, and sometimes shows one person's information on another person's document.
+## Project Structure
 
-Your job is exactly what you would do in your first week here:
-**understand someone else's code, find and fix the problems, and extend it safely without losing existing data or breaking existing clients.**
-
-### Project layout
-
+```text
+application-document-generator/
+│
+├── app/
+│   ├── main.py                 # FastAPI application and endpoints
+│   ├── models.py               # Pydantic request models
+│   ├── services.py             # Document generation and PDF services
+│   ├── utils.py                # Formatting and helper functions
+│   └── db.py                   # SQLite database operations
+│
+├── templates/
+│   └── application_template.docx
+│
+├── sample_data/
+│   ├── request_new_fields.json
+│   ├── request_invalid.json
+│   └── legacy_documents.db
+│
+├── tests/                      # Automated tests
+│
+├── NOTES.md                    # Code investigation and request flow
+├── CHANGES.md                  # Bug fixes and implementation details
+├── requirements.txt
+└── README.md
 ```
-app/
-  main.py       FastAPI app and endpoints
-  models.py     Request models (Pydantic)
-  services.py   Builds the template context, renders the Word file, PDF conversion
-  utils.py      Helper functions (totals, formatting, file names)
-  db.py         SQLite storage
-templates/
-  application_template.docx   The Word template (docxtpl tags)
-sample_data/
-  *.json                      Example requests
-  legacy_documents.db         Copy of the production database (old schema)
-tests/                        Automated tests (several currently fail)
+
+## Getting Started
+
+### 1. Clone the repository
+
+```bash
+git clone <your-repository-url>
+cd application-document-generator
 ```
 
-### Getting started
+### 2. Create a virtual environment
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+```
+
+Activate it:
+
+**Windows**
+
+```bash
+.venv\Scripts\activate
+```
+
+**Linux / macOS**
+
+```bash
+source .venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
 pip install -r requirements.txt
-uvicorn app.main:app --reload       # then open http://127.0.0.1:8000/docs
+```
+
+### 4. Run the application
+
+```bash
+uvicorn app.main:app --reload
+```
+
+The API will be available at:
+
+- **API:** http://127.0.0.1:8000
+- **Swagger documentation:** http://127.0.0.1:8000/docs
+- **ReDoc:** http://127.0.0.1:8000/redoc
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/generate` | Generate a Word document and optionally a PDF |
+| GET | `/documents` | Retrieve generated document records |
+| GET | `/documents/{id}/download` | Download a generated Word document |
+| GET | `/reports/monthly?year=2026` | Retrieve monthly document and financial statistics |
+
+## Generate Documents
+
+**Endpoint**
+
+```http
+POST /generate
+```
+
+Generates an application document in Word format and optionally converts it into PDF.
+
+### Request Parameters
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `applicant_name` | string | Yes | — | Applicant's full name |
+| `address` | string | No | — | Applicant's address |
+| `application_date` | string | Yes | — | Application date in `YYYY-MM-DD` format |
+| `reference_number` | string | No | — | Optional application reference number |
+| `currency` | string | No | `BDT` | Currency code used for monetary values |
+| `include_pdf` | boolean | No | `true` | Whether to generate a PDF version |
+| `items` | array | Yes | — | List of application fees and amounts |
+
+### Example Request
+
+```json
+{
+  "applicant_name": "John Doe",
+  "address": "Dhaka, Bangladesh",
+  "application_date": "2026-11-15",
+  "reference_number": "APP-2026-001",
+  "currency": "BDT",
+  "include_pdf": true,
+  "items": [
+    {
+      "description": "Application Fee",
+      "amount": 1500.00
+    },
+    {
+      "description": "Processing Fee",
+      "amount": 500.50
+    }
+  ]
+}
+```
+
+### PDF Generation Behavior
+
+The `include_pdf` parameter controls whether the service generates a PDF alongside the Word document.
+
+| Value | Behavior |
+|---|---|
+| `true` | Generates both `.docx` and `.pdf` |
+| `false` | Generates only `.docx` |
+
+The service validates the request, calculates the total amount, renders the Word template, optionally converts the generated document into PDF, and stores the document information in SQLite.
+
+## Monthly Report
+
+**Endpoint**
+
+```http
+GET /reports/monthly?year=2026
+```
+
+Returns monthly statistics for the requested year.
+
+The report includes:
+
+- **Month:** Reporting month in `YYYY-MM` format.
+- **Document Count:** Number of documents generated during the month.
+- **Total Amount:** Combined amount of generated documents.
+
+Monthly grouping and financial aggregation are performed directly in SQL rather than loading all records into application memory.
+
+## Download a Document
+
+**Endpoint**
+
+```http
+GET /documents/{id}/download
+```
+
+Returns the generated `.docx` file associated with the specified document ID.
+
+If the requested document record does not exist or its associated file is missing, the API returns HTTP `404 Not Found`.
+
+## Input Validation
+
+The service validates incoming requests to prevent invalid data from reaching the document generation process.
+
+Validation includes:
+
+- Applicant information must satisfy the request model.
+- The `items` list cannot be empty.
+- Every item amount must be greater than zero.
+- Application dates must be valid dates in `YYYY-MM-DD` format.
+- Future application dates are rejected.
+- Invalid requests return HTTP `422 Unprocessable Entity` with a descriptive validation message.
+
+## Database Migration
+
+The application supports automatic migration of the legacy SQLite database schema.
+
+When the application starts:
+
+1. The existing database schema is inspected.
+2. Missing columns are added through migration logic.
+3. Existing document records are preserved.
+4. Historical application dates are populated using the date portion of `created_at`.
+
+This allows the service to work with an existing production database without requiring historical records to be deleted or recreated.
+
+## Running Tests
+
+Run the automated test suite:
+
+```bash
 pytest
 ```
 
----
+The tests cover application functionality, including:
 
-## Part 1: Understand the code (about 15 minutes)
+- Request validation
+- Monetary calculations and formatting
+- Document generation
+- Optional applicant information
+- Currency formatting
+- PDF generation behavior
+- File naming and document isolation
+- Database operations
+- Legacy database compatibility
+- Monthly reporting
+- Document download
 
-Create `NOTES.md` and explain in 5 to 10 lines how a `/generate` request travels through the code until the Word file and the database record exist. Mention anything in the design that looks risky to you.
+## Engineering Considerations
 
-## Part 2: Find and fix the bugs (about 70 minutes)
+The implementation focuses on maintaining reliability in an existing production service.
 
-Problems reported by users so far:
+Key considerations include:
 
-1. The server does not start.
-2. The total on the document is too small.
-3. Amounts lose their paisa: `2500.50` is shown as `2,500`.
-4. The date on the document is wrong.
-5. A request without an address crashes the server, although address is optional.
-6. In `/documents`, the applicant name and the file path are mixed up.
-7. Two applicants with Bangla names: the second document overwrites the first.
-8. In the Word file, the **Amount** column of the fee table is empty.
+- **Backward Compatibility:** New request fields remain optional where required, preserving compatibility with existing clients.
+- **Data Integrity:** Existing database records are preserved during schema upgrades.
+- **Input Safety:** Invalid requests are rejected before document generation.
+- **File Isolation:** Generated documents use unique filenames to prevent accidental overwrites.
+- **Financial Accuracy:** Monetary values retain their decimal precision.
+- **Database Efficiency:** Monthly statistics are calculated using SQL aggregation.
+- **Maintainability:** Request models, business logic, utility functions, and database operations are separated into dedicated modules.
+- **Optional PDF Conversion:** PDF generation can be enabled or disabled without changing the existing Word document generation workflow.
 
-**The users have not found every problem.** The code contains **more bugs that nobody has reported yet**. Some of them are dangerous. The tests and the sample data may help you, but not every bug has a test. Read the code carefully.
+## Project Documentation
 
-Rules:
-- Fix each bug in a **separate Git commit** with a clear message.
-- All tests in `tests/` must pass. **Do not change existing tests** to make them pass. Fix the code. You may add new tests, and you should add tests for any bug that had none.
-- In `CHANGES.md`, write for every bug: **where** it was (file and function), **why** it happened (the root cause, not just the symptom), and **how** you fixed it.
+Additional implementation details are available in:
 
-## Part 3: Extend the service (about 80 minutes)
+- **[NOTES.md](NOTES.md):** Application request flow, architecture observations, and potential design risks.
+- **[CHANGES.md](CHANGES.md):** Bug investigation, root causes, fixes, and implementation details.
 
-Do these in any order. Partial solutions receive partial marks, so explain in `CHANGES.md` what you finished and what you did not.
+## License
 
-1. **Reference number (optional).** Add an optional `reference_number`. If provided, the Word document shows `Reference No: <value>` directly under the applicant name. If not provided, the line must not appear at all: no empty line, no "None". *This requires editing the Word template.*
-
-2. **Currency.** Add an optional `currency` (default `"BDT"`). Every amount in the document, including the total, is shown with it, e.g. `BDT 1,500.00` or `USD 15.75`. Existing clients that never send `currency` must keep working, and the existing tests must still pass.
-
-3. **Input validation.** Invalid requests must return HTTP 422 with a clear message, never HTTP 500 and never a document with nonsense in it. At minimum: `items` cannot be empty; every amount must be greater than 0; `application_date` must be a real date in `YYYY-MM-DD` format and cannot be in the future. Test with `sample_data/request_invalid.json`.
-
-4. **Monthly report with a database migration.**
-   - Store `application_date` for every new document.
-   - The production database (`sample_data/legacy_documents.db`) uses the **old schema** without this column. When the app starts with an old database, it must upgrade the schema automatically **without losing any existing records**. For old records, use the date part of `created_at` as their application date.
-   - Add `GET /reports/monthly?year=2026` that returns, for each month of that year: the month (`"2026-11"`), the number of documents, and the total amount. The grouping and summing must be done **in SQL** (not in a Python loop).
-   - Test it: copy `sample_data/legacy_documents.db` to `documents.db`, start the app, generate one new document, and call the report.
-
-5. **Download.** Add `GET /documents/{id}/download` that returns the generated `.docx`. Return HTTP 404 if the id does not exist or the file is missing.
-
-### Bonus (only if everything else is done)
-
-- **PDF:** let `/generate` optionally return a PDF too (a `convert_to_pdf` helper exists).
-- **AI summary:** add a short "Summary" paragraph written by an LLM (OpenAI, Gemini, Claude or similar) from the applicant data. Read the API key from an environment variable, never from the code. If no key is set, use a simple fallback text so the service still works.
-- **Data quality:** look carefully at the data already in `legacy_documents.db`. If you see a problem, describe it in `CHANGES.md` and, if you can, write a safe one-time script to repair it.
-
----
-
-## How to submit
-
-Before your slot ends, reply to the assessment email with:
-
-1. A link to your **GitHub repository** (public, or invite the account named in the email). The commit history must show your work step by step.
-2. `NOTES.md` and `CHANGES.md` in the repository.
-3. One `.docx` generated from `sample_data/request_new_fields.json` (and a PDF if you did the bonus).
-4. The JSON output of `GET /reports/monthly?year=2026` after the migration.
-5. One honest line: which AI tools you used, if any, and for what.
-
-Late submissions may not be evaluated. Good luck!
+This project was developed as part of a Python Backend & AI Document Automation Developer technical assessment.
